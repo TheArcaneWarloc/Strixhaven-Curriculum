@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Strixhaven Subjects</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+    }
+ 
+    select {
+      padding: 8px;
+      border-radius: 4px;
+    }
+ 
+    .subjects {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+ 
+    .subject-btn {
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+ 
+    .subject-btn:hover {
+      opacity: 0.8;
+    }
+ 
+    /* Shows which subjects are currently open */
+    .subject-btn.active {
+      outline: 3px solid #999;   /* fallback for unlisted principles */
+      outline-offset: 2px;       /* gap between button and ring */
+    }
+ 
+    /* Ring colour per principle */
+    .subject-btn.active[data-principle="Root"]       { outline-color: #28a745; }
+    .subject-btn.active[data-principle="Vein"]       { outline-color: #000000; }
+    .subject-btn.active[data-principle="Theory"]     { outline-color: #00b8d9; }
+    .subject-btn.active[data-principle="Order"]      { outline-color: #d4a017; }
+    .subject-btn.active[data-principle="Radiance"]   { outline-color: #f2c94c; }
+    .subject-btn.active[data-principle="Expression"] { outline-color: #8e44ad; }
+ 
+    .subject-details {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin-top: 10px;
+      color: white;
+    }
+ 
+    .subject-details h3 {
+      margin: 5px 0;
+    }
+ 
+    .subject-details p {
+      margin: 5px 0;
+    }
+  </style>
+</head>
+
+<body>
+
+  <select id="collegeSelect">
+    <option value="" disabled selected>Select a College</option>
+  </select>
+  <select id="yearFilter">
+    <option value="all">All years</option>
+    <option value="1">Year 1</option>
+    <option value="2">Year 2</option>
+    <option value="3">Year 3</option>
+    <option value="4">Year 4</option>
+  </select>
+
+  <!-- Buttons always go here -->
+  <div id="subjectsContainer"></div>
+
+  <!-- Load subject data FIRST -->
+  <script src="./classes.js"></script>
+
+  <!-- Main website functionality -->
+  <script>
+    // College colours
+    const collegeColors = {
+      Witherbloom: "#28a745",
+      Quandrix: "#007bff",
+      Lorehold: "#dc3545",
+      Silverquill: "#6c757d",
+      Prismari: "#fd7e14"
+    };
+
+    // Open subjects, in the order they were opened
+    let openSubjects = [];
+
+    // Get HTML elements
+    const collegeSelect = document.getElementById("collegeSelect");
+    const subjectsContainer = document.getElementById("subjectsContainer");
+    const yearFilter = document.getElementById("yearFilter");
+    yearFilter.addEventListener("change", render);
+
+    // Check whether the data file loaded correctly
+    if (typeof subjectsData === "undefined") {
+      subjectsContainer.textContent =
+        "ERROR: Could not load classes.js. Make sure it is in the same folder as index.html.";
+    } else {
+
+      // Populate college dropdown
+      Object.keys(subjectsData).forEach(college => {
+        const option = document.createElement("option");
+        option.value = college;
+        option.textContent = college;
+        collegeSelect.appendChild(option);
+      });
+
+      // Handle college selection
+      collegeSelect.addEventListener("change", render);
+
+    }
+
+    function isOpen(college, subjectName) {
+      return openSubjects.some(
+        open => open.college === college && open.subject.name === subjectName
+      );
+    }
+
+    // Open a closed subject, or close an open one
+    function toggleSubject(college, subject) {
+      if (isOpen(college, subject.name)) {
+        openSubjects = openSubjects.filter(
+          open => !(open.college === college && open.subject.name === subject.name)
+        );
+      } else {
+        openSubjects.push({ college, subject });
+      }
+
+      render();
+    }
+
+    // Redraw the whole page
+    function render() {
+      const selectedCollege = collegeSelect.value;
+      subjectsContainer.innerHTML = "";
+
+      if (!selectedCollege) return;
+
+      const current = subjectsData[selectedCollege].subjects
+        .map(subject => ({ college: selectedCollege, subject }));
+
+      const others = openSubjects
+        .filter(open => open.college !== selectedCollege);
+
+      const all = [...current, ...others];
+
+      [1, 2, 3, 4]
+        .filter(year => yearFilter.value === "all" || year === Number(yearFilter.value))
+        .forEach(year => {
+          renderYear(year, all.filter(item => item.subject.schoolYear === year));
+        });
+    }
+
+    function renderYear(year, items) {
+      if (items.length === 0) return; // skip empty years
+
+      const heading = document.createElement("h4");
+      heading.textContent = `Year ${year}`;
+
+      const row = document.createElement("div");
+      row.className = "subjects";
+      items.forEach(item => renderButton(row, item.college, item.subject));
+
+      subjectsContainer.append(heading, row);
+
+      // Information for this year's open subjects, directly under its buttons
+      openSubjects
+        .filter(open => open.subject.schoolYear === year)
+        .forEach(open => renderDetails(subjectsContainer, open.college, open.subject));
+    }
+
+    function renderButton(container, college, subject) {
+      const button = document.createElement("button");
+      button.className = "subject-btn";
+      button.classList.toggle("active", isOpen(college, subject.name));
+      button.style.backgroundColor = collegeColors[college];
+      button.textContent = subject.name;
+      button.dataset.principle = subject.principle;
+
+      button.addEventListener("click", () => toggleSubject(college, subject));
+
+      container.appendChild(button);
+    }
+
+    function getStars(difficulty) {
+      const max = 3;
+      return "★".repeat(difficulty) + "☆".repeat(max - difficulty);
+    }
+
+    function renderDetails(container, college, subject) {
+      const details = document.createElement("div");
+      details.className = "subject-details";
+      details.style.backgroundColor = collegeColors[college];
+
+      const title = document.createElement("h3");
+      title.textContent = subject.name;
+      details.appendChild(title);
+
+      const fields = [
+        ["Principle", `Principle of ${subject.principle}`],
+        ["Year", subject.schoolYear],
+        ["Difficulty", getStars(subject.difficulty)],
+        ["Description", subject.description]
+      ];
+
+      fields.forEach(([label, value]) => {
+        const paragraph = document.createElement("p");
+        const strong = document.createElement("strong");
+        strong.textContent = label + ": ";
+        paragraph.append(strong, String(value));
+        details.appendChild(paragraph);
+      });
+
+      container.appendChild(details);
+    }
+  </script>
+
+</body>
+</html>
